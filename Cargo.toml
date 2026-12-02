@@ -1,0 +1,28 @@
+[package]
+name = "aoc2026"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "common"
+path = "src/lib.rs"
+
+[[bin]]
+name = "aoc2018"
+path = "src/2018/main.rs"
+[[bin]]
+name = "aoc2021"
+path = "src/2021/main.rs"
+[[bin]]
+name = "aoc2023"
+path = "src/2023/main.rs"
+[[bin]]
+name = "aoc2026"
+path = "src/2026/main.rs"
+
+
+[dependencies]
+num = "0.4.3"
+chrono = "0.4.45"
+reqwest = { version = "0.13.5", features = ["blocking"] }
+fxhash = "0.2.1"
