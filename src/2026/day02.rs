@@ -4,12 +4,14 @@ pub fn main(r: &mut Run, input: &[u8]) {
     let program = r.run_parse_raw(input, parse_program).unwrap();
 
     r.run_part(1, || part_1(&program));
-    r.run_part(2, || part_2(&program));
+    r.run_part_alt(2, "count", || part_2_counts(&program));
+    r.run_part_alt(2, "contains", || part_2_contains(&program));
 
     r.add_info("Program length", program.len());
 }
 
 fn parse_program(data: &[u8]) -> Option<Vec<u32>> {
+    // It's ugly, but it saves 200 ns...
     const LUT: &[u32; 256] = &[
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -25,7 +27,7 @@ fn parse_program(data: &[u8]) -> Option<Vec<u32>> {
     Some(
         data.trim_suffix(b"\n")
             .iter()
-            .map(|index| LUT[*index as usize])
+            .map(|color| LUT[*color as usize])
             .collect(),
     )
 }
@@ -41,38 +43,39 @@ fn part_1(program: &[u32]) -> u32 {
     pos
 }
 
-fn part_2(program: &[u32]) -> u32 {
+fn part_2_counts(program: &[u32]) -> u32 {
     let mut counts = [0u32; COLOR_COUNT as usize];
     for color in program {
         counts[*color as usize] += 1;
     }
 
-    let mut pos = 0;
-    loop {
-        let current_color = pos % COLOR_COUNT;
-        pos += COLOR_COUNT * counts[current_color as usize];
-        counts[current_color as usize] = 0;
-
-        let mut best_distance = 0;
-        let mut best_color = current_color;
-        for next_color in 0..COLOR_COUNT {
-            if counts[next_color as usize] == 0 {
-                continue;
-            }
-
-            let distance = distance(current_color, next_color);
-            if distance > best_distance {
-                best_color = next_color;
-                best_distance = distance;
-            }
+    let mut pos = counts[0] * COLOR_COUNT;
+    let mut travel = 1;
+    for next_color in (O..=V).rev() {
+        let count = counts[next_color as usize];
+        if count > 0 {
+            pos += (count * COLOR_COUNT) - travel;
+            travel = 1;
+        } else {
+            travel += 1;
         }
+    }
 
-        if best_distance == 0 {
-            break;
+    pos
+}
+
+#[inline]
+fn part_2_contains(program: &[u32]) -> u32 {
+    let has = [R, O, Y, G, B, V].map(|v| program.contains(&v));
+    let mut pos = 6 * program.len() as u32;
+    let mut travel = 1;
+    for next_color in (O..=V).rev() {
+        if has[next_color as usize] {
+            pos -= travel;
+            travel = 1;
+        } else {
+            travel += 1;
         }
-
-        counts[best_color as usize] -= 1;
-        pos += best_distance;
     }
 
     pos
@@ -112,9 +115,16 @@ mod tests {
     }
 
     #[test]
-    fn part_2_works_on_example() {
-        assert_eq!(part_2(&p(b"vrvbvg")), 33);
-        assert_eq!(part_2(&p(b"groovyyoyo")), 55);
-        assert_eq!(part_2(&p(b"roygbvroygbvroygbv")), 103);
+    fn part_2_counts_works_on_example() {
+        assert_eq!(part_2_counts(&p(b"vrvbvg")), 33);
+        assert_eq!(part_2_counts(&p(b"groovyyoyo")), 55);
+        assert_eq!(part_2_counts(&p(b"roygbvroygbvroygbv")), 103);
+    }
+
+    #[test]
+    fn part_2_contains_works_on_example() {
+        assert_eq!(part_2_contains(&p(b"vrvbvg")), 33);
+        assert_eq!(part_2_contains(&p(b"groovyyoyo")), 55);
+        assert_eq!(part_2_contains(&p(b"roygbvroygbvroygbv")), 103);
     }
 }

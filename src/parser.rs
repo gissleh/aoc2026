@@ -149,7 +149,9 @@ impl<'i> Parser<'i> {
 
     #[inline]
     pub fn line(&mut self) -> Option<&'i [u8]> {
-        self.bytes_while(|v| *v != b'\n')
+        let line = self.bytes_while(|v| *v != b'\n')?;
+        self.expect_byte(b'\n');
+        Some(line)
     }
 
     #[inline]

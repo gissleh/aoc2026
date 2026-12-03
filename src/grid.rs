@@ -38,6 +38,12 @@ where
 
     #[inline]
     fn index(&self, (x, y): (C, C)) -> &Self::Output {
+        #[cfg(debug_assertions)]
+        {
+            assert!(x.as_() < self.size.0.as_());
+            assert!(y.as_() < self.size.1.as_());
+        }
+
         let i = (y.as_() * self.width) + x.as_();
         &self.data[i]
     }
@@ -49,6 +55,12 @@ where
 {
     #[inline]
     fn index_mut(&mut self, (x, y): (C, C)) -> &mut Self::Output {
+        #[cfg(debug_assertions)]
+        {
+            assert!(x.as_() < self.size.0.as_());
+            assert!(y.as_() < self.size.1.as_());
+        }
+
         let i = (y.as_() * self.width) + x.as_();
         &mut self.data[i]
     }
