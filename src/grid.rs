@@ -3,25 +3,13 @@ use num::cast::AsPrimitive;
 use num::{Bounded, FromPrimitive};
 use std::ops::{Index, IndexMut};
 
-pub trait Grid<C, T>: Index<(C, C), Output = T> + IndexMut<(C, C)> {
+pub trait Grid<C, T>: Index<usize, Output = T> + Index<(C, C), Output = T> {
     fn size(&self) -> (C, C);
     fn row(&self, y: C) -> &[T];
+}
+
+pub trait GridMut<C, T>: Grid<C, T> + IndexMut<(C, C)> {
     fn row_mut(&mut self, y: C) -> &mut [T];
-
-    fn iter<'s>(&'s self) -> impl Iterator<Item = ((C, C), &'s T)>
-    where
-        C: AsPrimitive<usize> + FromPrimitive,
-        T: 's,
-    {
-        (0..self.size().1.as_()).flat_map(|y| {
-            let y_c = C::from_usize(y).unwrap();
-
-            self.row(y_c)
-                .iter()
-                .enumerate()
-                .map(move |(x, t)| ((C::from_usize(x).unwrap(), y_c), t))
-        })
-    }
 }
 
 pub struct VecGrid<C, T> {
@@ -66,6 +54,18 @@ where
     }
 }
 
+impl<C, T> Index<usize> for VecGrid<C, T>
+where
+    C: AsPrimitive<usize>,
+{
+    type Output = T;
+
+    #[inline]
+    fn index(&self, index: usize) -> &Self::Output {
+        &self.data[index]
+    }
+}
+
 impl<C, T> Grid<C, T> for VecGrid<C, T>
 where
     C: AsPrimitive<usize>,
@@ -80,7 +80,12 @@ where
         let i = y.as_() * self.width;
         &self.data[i..i + self.width]
     }
+}
 
+impl<C, T> GridMut<C, T> for VecGrid<C, T>
+where
+    C: AsPrimitive<usize>,
+{
     #[inline]
     fn row_mut(&mut self, y: C) -> &mut [T] {
         let i = y.as_() * self.width;
@@ -138,5 +143,72 @@ where
         } else {
             false
         }
+    }
+}
+
+pub struct RawGrid<'d, C> {
+    size: (C, C),
+    width: usize,
+    data: &'d [u8],
+}
+
+impl<'d, C> RawGrid<'d, C>
+where
+    C: AsPrimitive<usize> + FromPrimitive,
+{
+    #[inline]
+    pub fn new(data: &'d [u8]) -> Option<Self> {
+        let width = data.iter().position(|v| *v == b'\n')?;
+        let height = data.len() / (width + 1);
+
+        Some(Self {
+            width: width + 1,
+            size: (
+                C::from_usize(width).unwrap(),
+                C::from_usize(height).unwrap(),
+            ),
+            data,
+        })
+    }
+}
+
+impl<'d, C> Index<(C, C)> for RawGrid<'d, C>
+where
+    C: AsPrimitive<usize>,
+{
+    type Output = u8;
+
+    #[inline]
+    fn index(&self, index: (C, C)) -> &Self::Output {
+        &self.data[index.1.as_() * self.width + index.0.as_()]
+    }
+}
+
+impl<'d, C> Index<usize> for RawGrid<'d, C>
+where
+    C: AsPrimitive<usize> + Copy,
+{
+    type Output = u8;
+
+    #[inline]
+    fn index(&self, index: usize) -> &Self::Output {
+        let y = index / self.width;
+        &self.data[index + y]
+    }
+}
+
+impl<'d, C> Grid<C, u8> for RawGrid<'d, C>
+where
+    C: AsPrimitive<usize> + Copy,
+{
+    #[inline]
+    fn size(&self) -> (C, C) {
+        self.size
+    }
+
+    #[inline]
+    fn row(&self, y: C) -> &[u8] {
+        let offset = y.as_() * self.width;
+        &self.data[offset..offset + (self.width - 1)]
     }
 }

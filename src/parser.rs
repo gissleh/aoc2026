@@ -27,6 +27,17 @@ impl<'i> Parser<'i> {
     }
 
     #[inline]
+    pub fn everything(&mut self) -> Option<&'i [u8]> {
+        if !self.is_empty() {
+            let data = self.input;
+            self.input = &self.input[data.len()..];
+            Some(data)
+        } else {
+            None
+        }
+    }
+
+    #[inline]
     pub fn unsigned_integer<T: From<u8> + Copy + MulAddAssign>(&mut self) -> Option<T> {
         let ten = T::from(10);
         let mut value = T::from(self.digit()?);
