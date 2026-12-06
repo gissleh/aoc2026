@@ -62,9 +62,6 @@ impl Lights {
         let mut coords = self.find_coordinates(&first_edge, [1, 2, 3, target]);
         let center = (first_edge.len() / 2) as i32;
 
-        #[cfg(test)]
-        println!("{:?}", coords);
-
     'search_loop:
         for _ in 0..4 {
             let flipped_x = coords.map(|c| flip_coord_x(c, center));
