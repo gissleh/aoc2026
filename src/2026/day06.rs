@@ -1,3 +1,4 @@
+use arrayvec::ArrayVec;
 use common::aoc::Run;
 use common::parser::{Parsable, Parser};
 
@@ -14,7 +15,7 @@ pub fn main(r: &mut Run, input: &[u8]) {
 }
 
 struct Lights {
-    data: Vec<Vec<usize>>
+    data: Vec<ArrayVec<usize, 4>>
 }
 
 impl Lights {
@@ -231,7 +232,7 @@ impl Lights {
 
 impl<'i> Parsable<'i> for Lights {
     fn parse(input: &mut Parser<'i>) -> Option<Self> {
-        let mut data = vec![Vec::with_capacity(4); 2048];
+        let mut data = vec![ArrayVec::new(); 2048];
 
         while let Some(index) = input.unsigned_integer::<usize>() {
             input.expect_byte(b'-')?;
