@@ -93,10 +93,12 @@ where
 }
 
 impl<const N: usize> SearchSpace<usize> for [u32; N] {
+    #[inline]
     fn reset_space(&mut self) {
         *self = [0; N];
     }
 
+    #[inline]
     fn is_seen(&self, value: &usize) -> bool {
         let i = *value >> 5;
         #[cfg(debug_assertions)]
@@ -105,6 +107,7 @@ impl<const N: usize> SearchSpace<usize> for [u32; N] {
         self[i] & b == b
     }
 
+    #[inline]
     fn mark_seen(&mut self, value: usize) -> bool {
         let i = value >> 5;
         #[cfg(debug_assertions)]
