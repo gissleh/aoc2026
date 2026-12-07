@@ -54,78 +54,14 @@ impl<const W: usize, T> Matrix<W, T>
 where
     T: Neg<Output = T> + Copy + PartialOrd + AddAssign + ConstZero + Signed,
 {
-    pub fn equations<const V: usize>(&self) -> [Option<(T, [T; V])>; V] {
-        assert_eq!(V, W - 1);
-        let num_rows = self.0.len();
-
-        let mut res = [None; V];
-        let mut pivot_y = 0;
-        for x in 0..(W - 1) {
-            if self[(x, pivot_y)] != T::ZERO {
-                let mut arr = [T::ZERO; V];
-                let has_other = (0..num_rows)
-                    .find(|y| *y != pivot_y && self[(x, *y)] != T::ZERO)
-                    .is_some();
-                if has_other {
-                    continue;
-                }
-
-                for x2 in 0..(W - 1) {
-                    if x2 == x {
-                        continue;
-                    }
-
-                    arr[x2] = -self[(x2, pivot_y)];
-                }
-
-                res[x] = Some((self[(W - 1, pivot_y)], arr));
-                pivot_y += 1;
-                if pivot_y == num_rows {
-                    break;
-                }
-            }
-        }
-
-        res
-    }
-
-    pub fn equation<ZF: Fn(T) -> bool>(&self, index: usize, zf: ZF) -> Option<(T, [T; W])> {
-        let num_rows = self.0.len();
-
-        for pivot_y in 0..self.0.len() {
-            if !zf(self[(index, pivot_y)]) {
-                continue
-            }
-
-            let mut arr = [T::ZERO; W];
-            let has_other = (0..num_rows)
-                .find(|y| *y != index && !zf(self[(index, *y)]))
-                .is_some();
-            if has_other {
-                break;
-            }
-
-            for x2 in 0..(W - 1) {
-                if x2 == index {
-                    continue;
-                }
-
-                arr[x2] = -self[(x2, index)];
-            }
-
-            return Some((self[(W - 1, index)], arr))
-        }
-
-        None
-    }
-
-    pub fn gauss_jordan_elimination<ZF: Fn(T) -> bool>(&mut self, zf: ZF) {
+    pub fn gauss_jordan_elimination<ZF: Fn(T) -> bool>(&mut self, rhs_cols: usize, zf: ZF) {
         // Thanks for the pseudocode, Google AI (– and Wikipedia as well)
         let mut sc = 0;
         let mut sr = 0;
         let num_rows = self.0.len();
+        let num_cols = W - rhs_cols;
 
-        while sc < W && sr < num_rows {
+        while sc < num_cols && sr < num_rows {
             let max_row = (sr..num_rows).fold(sr, |by, y| {
                 if self[(sc, y)].abs() < self[(sc, by)].abs() {
                     by
@@ -223,6 +159,11 @@ impl<const W: usize, T> Matrix<W, T> where T: Copy + ConstZero {
     }
 
     #[inline]
+    pub fn with_capacity(cap: usize) -> Self {
+        Self(Vec::with_capacity(cap))
+    }
+
+    #[inline]
     pub fn new_filled(num_rows: usize) -> Self {
         Self(vec![[T::ZERO; W]; num_rows])
     }
@@ -262,7 +203,7 @@ mod tests {
 
         println!("input: {m:?}");
 
-        m.gauss_jordan_elimination(|v| v == 0.0);
+        m.gauss_jordan_elimination(1, |v| v.abs() < 0.001);
 
         assert_eq!(
             m.map(|v| v.round() as i16),
@@ -285,7 +226,7 @@ mod tests {
 
         println!("input: {m:?}");
 
-        m.gauss_jordan_elimination(|v| v == 0.0);
+        m.gauss_jordan_elimination(1, |v| v.abs() < 0.001);
 
         assert_eq!(
             m.map(|v| v.round() as i16),
@@ -338,39 +279,6 @@ mod tests {
                 [0, 0, 0, 1, 1, 1, 0, 4],
                 [1, 1, 0, 1, 0, 0, 0, 7],
             ])
-        );
-    }
-
-    #[test]
-    fn matrix_equations() {
-        let m = Matrix::<7, i16>(vec![
-            [1, 0, 0, 1, 0, -1, 2],
-            [0, 1, 0, 0, 0, 1, 5],
-            [0, 0, 1, 1, 0, -1, 1],
-            [0, 0, 0, 0, 1, 1, 3],
-        ]);
-
-        println!("input: {m:?}");
-
-        assert_eq!(
-            m.equations::<6>(),
-            [
-                Some((2, [0, 0, 0, -1, 0, 1])),
-                Some((5, [0, 0, 0, 0, 0, -1])),
-                Some((1, [0, 0, 0, -1, 0, 1])),
-                None,
-                Some((3, [0, 0, 0, 0, 0, -1])),
-                None,
-            ]
-        );
-
-        assert_eq!(
-            m.equation(0, |v| v == i16::ZERO),
-            Some((2, [0, 0, 0, -1, 0, 1, 0])),
-        );
-        assert_eq!(
-            m.equation(2, |v| v == i16::ZERO),
-            Some((1, [0, 0, 0, -1, 0, 1, 0])),
         );
     }
 }
