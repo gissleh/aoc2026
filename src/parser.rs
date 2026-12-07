@@ -65,6 +65,10 @@ impl<'i> Parser<'i> {
     ) -> Option<T> {
         let ten = T::from(10);
         let negative = self.expect_byte(b'-').is_some();
+        if !negative {
+            // Just discard a +
+            self.expect_byte(b'+');
+        }
         let mut value = T::from(self.digit()?);
         while let Some(b) = self.digit() {
             value.mul_add_assign(ten, T::from(b));

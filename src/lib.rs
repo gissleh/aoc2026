@@ -9,3 +9,4 @@ pub mod grid;
 pub mod keys;
 pub mod parser;
 pub mod search;
+pub mod math;
