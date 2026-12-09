@@ -1,12 +1,14 @@
-use num_integer::sqrt;
 use common::aoc::Run;
 use common::parser::{Parsable, Parser};
+use num_integer::sqrt;
 
 pub fn main(r: &mut Run, input: &[u8]) {
     let pass_password = r.run_parser::<PassPassword>(input).unwrap();
 
     r.run_part(1, || pass_password.generate(None));
-    r.run_part(2, || pass_password.generate_with_minimal_offset(PUZZLE_OFFSET));
+    r.run_part(2, || {
+        pass_password.generate_with_minimal_offset(PUZZLE_OFFSET)
+    });
 }
 
 struct PassPassword<'i> {
@@ -24,7 +26,7 @@ impl<'i> PassPassword<'i> {
 
         for step in 1.. {
             let start = step - 1;
-            for i in (start..start+step).rev() {
+            for i in (start..start + step).rev() {
                 seed.push(seed[i]);
             }
 
@@ -33,7 +35,7 @@ impl<'i> PassPassword<'i> {
             }
         }
 
-        String::from_utf8_lossy(&seed[start-1..start-1+self.length]).into_owned()
+        String::from_utf8_lossy(&seed[start - 1..start - 1 + self.length]).into_owned()
     }
 
     fn generate_with_minimal_offset(&self, offset: usize) -> String {
@@ -47,10 +49,13 @@ impl<'i> PassPassword<'i> {
         let dst_start = self.seed.len() + (step * (step - 1)) / 2;
         let dst_end = dst_start + step;
 
-        if dst_start < start && dst_end > start+self.seed.len()+1 {
+        if dst_start < start && dst_end > start + self.seed.len() + 1 {
             let new_start = src_end - (start - dst_start) - self.seed.len() - 1;
 
-            self.generate_copying_down(new_start).into_chars().rev().collect()
+            self.generate_copying_down(new_start)
+                .into_chars()
+                .rev()
+                .collect()
         } else {
             self.generate(Some(start))
         }
@@ -73,7 +78,11 @@ impl<'i> Parsable<'i> for PassPassword<'i> {
         input.expect_bytes(b"\nPassword length: ")?;
         let length = input.unsigned_integer()?;
         input.expect_byte(b'\n')?;
-        Some(Self{seed, start, length})
+        Some(Self {
+            seed,
+            start,
+            length,
+        })
     }
 }
 
@@ -83,7 +92,7 @@ const PUZZLE_OFFSET: usize = 100_000_000_000_000;
 mod tests {
     use super::*;
 
-    const EXAMPLE: PassPassword = PassPassword{
+    const EXAMPLE: PassPassword = PassPassword {
         seed: b"abcde",
         start: 60,
         length: 8,
@@ -96,6 +105,9 @@ mod tests {
 
     #[test]
     fn part_2_works_on_example() {
-        assert_eq!(EXAMPLE.generate_with_minimal_offset(PUZZLE_OFFSET), "edebcaac".to_owned());
+        assert_eq!(
+            EXAMPLE.generate_with_minimal_offset(PUZZLE_OFFSET),
+            "edebcaac".to_owned()
+        );
     }
 }

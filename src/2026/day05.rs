@@ -12,7 +12,7 @@ pub fn main(r: &mut Run, input: &[u8]) {
 }
 
 struct FancyMicrowave {
-    buttons: Vec<Button>
+    buttons: Vec<Button>,
 }
 
 impl FancyMicrowave {
@@ -53,7 +53,7 @@ impl FancyMicrowave {
     }
 
     fn all_possible_numbers(&self) -> u32 {
-        let mut stack = Vec::with_capacity(4096*3);
+        let mut stack = Vec::with_capacity(4096 * 3);
 
         let mut total = 0;
         let mut seen = [0u32; 320];
@@ -66,7 +66,7 @@ impl FancyMicrowave {
                     continue;
                 }
                 if !seen.mark_seen(next as usize) {
-                    continue
+                    continue;
                 }
 
                 total += next;
@@ -86,7 +86,7 @@ impl<'i> Parsable<'i> for FancyMicrowave {
             input.expect_byte(b' ');
         }
 
-        Some(Self{buttons})
+        Some(Self { buttons })
     }
 }
 
@@ -106,7 +106,7 @@ impl Button {
         match self {
             Self::Digit(d) => number * 10 + *d,
             Self::Multiply(by) => number * *by,
-            Self::Divide(by) => number /     *by,
+            Self::Divide(by) => number / *by,
             Self::Replace(a, b) => {
                 if *a == 0 && number == 0 {
                     return *b;
@@ -207,7 +207,10 @@ mod tests {
     #[test]
     fn part_1_works_on_example() {
         assert_eq!(
-            Parser::new(b"[9] [*9] [/2] [1->9] [oct] [bksp]").parse::<FancyMicrowave>().unwrap().possible_numbers(),
+            Parser::new(b"[9] [*9] [/2] [1->9] [oct] [bksp]")
+                .parse::<FancyMicrowave>()
+                .unwrap()
+                .possible_numbers(),
             4268,
         )
     }

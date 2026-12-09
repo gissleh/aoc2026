@@ -7,6 +7,6 @@ pub mod geo;
 pub mod graph;
 pub mod grid;
 pub mod keys;
+pub mod math;
 pub mod parser;
 pub mod search;
-pub mod math;

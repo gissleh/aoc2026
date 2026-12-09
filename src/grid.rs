@@ -12,6 +12,7 @@ pub trait GridMut<C, T>: Grid<C, T> + IndexMut<(C, C)> {
     fn row_mut(&mut self, y: C) -> &mut [T];
 }
 
+#[derive(Clone)]
 pub struct VecGrid<C, T> {
     size: (C, C),
     width: usize,
@@ -116,6 +117,13 @@ where
     #[inline]
     pub fn new(size: (C, C)) -> Self {
         Self::new_filled(size, T::default())
+    }
+}
+
+impl<C, T> VecGrid<C, T> {
+    #[inline]
+    pub fn data(&self) -> &[T] {
+        &self.data
     }
 }
 

@@ -1,17 +1,22 @@
-use std::collections::hash_map::Entry;
-use std::fmt::Debug;
-use fxhash::FxHashMap;
-use common::aoc::{Run, BOTH_PARTS};
+use common::aoc::{BOTH_PARTS, Run};
 use common::math::Matrix;
 use common::parser::{Parsable, Parser};
+use fxhash::FxHashMap;
+use std::collections::hash_map::Entry;
+use std::fmt::Debug;
 
 pub fn main(r: &mut Run, input: &[u8]) {
     let instructions = r.run_parser::<ShovelLocationInstructions>(input).unwrap();
 
     r.run_part_alt(1, "Naive", || instructions.find_shovel_naive());
-    r.run_part_alt(BOTH_PARTS, "Gauss", || instructions.find_shovel_and_barrel());
+    r.run_part_alt(BOTH_PARTS, "Gauss", || {
+        instructions.find_shovel_and_barrel()
+    });
 
-    r.add_info("Instructions", instructions.data.iter().map(|i| i.len()).sum::<usize>());
+    r.add_info(
+        "Instructions",
+        instructions.data.iter().map(|i| i.len()).sum::<usize>(),
+    );
     r.add_info("Variables", instructions.map.len());
 }
 
@@ -48,11 +53,7 @@ impl<'i> ShovelLocationInstructions<'i> {
                         ]);
                     }
                     Instruction::Between(a, b) => {
-                        equation_matrix.push_row([
-                            (index, 2.0),
-                            (a, -1.0),
-                            (b, -1.0),
-                        ]);
+                        equation_matrix.push_row([(index, 2.0), (a, -1.0), (b, -1.0)]);
                     }
                     Instruction::From(from, x, y) => {
                         equation_matrix.push_row([
@@ -73,7 +74,10 @@ impl<'i> ShovelLocationInstructions<'i> {
             for j in 0..N {
                 let variable = variables[j];
                 if !almost_zero(equation_matrix[i][variable]) {
-                    res[j] = (equation_matrix[i][RHS_X].round() as i32, equation_matrix[i][RHS_Y].round() as i32);
+                    res[j] = (
+                        equation_matrix[i][RHS_X].round() as i32,
+                        equation_matrix[i][RHS_Y].round() as i32,
+                    );
                     break;
                 }
             }
@@ -84,9 +88,7 @@ impl<'i> ShovelLocationInstructions<'i> {
 
     fn execute_instruction(&self, key: usize) -> (i32, i32) {
         match self.data[key][0] {
-            Instruction::At(x, y) => {
-                (x, y)
-            }
+            Instruction::At(x, y) => (x, y),
             Instruction::Between(a, b) => {
                 let (ax, ay) = self.execute_instruction(a);
                 let (bx, by) = self.execute_instruction(b);
@@ -101,9 +103,7 @@ impl<'i> ShovelLocationInstructions<'i> {
 
     fn ensure_instruction(&mut self, key: &'i [u8]) -> usize {
         match self.map.entry(key) {
-            Entry::Occupied(e) => {
-                *e.get()
-            }
+            Entry::Occupied(e) => *e.get(),
             Entry::Vacant(e) => {
                 let index = self.data.len();
                 e.insert(index);
@@ -120,7 +120,7 @@ impl<'i> ShovelLocationInstructions<'i> {
     }
 
     fn new() -> Self {
-        Self{
+        Self {
             map: FxHashMap::with_capacity_and_hasher(1024, Default::default()),
             data: Vec::with_capacity(1024),
         }
@@ -223,15 +223,21 @@ B is at 5,0
 
     #[test]
     fn part_2_works_on_subreddit_examples() {
-        assert_eq!(p(P2_SUBREDDIT_EXAMPLE_1).gauss_this_motherfucker([b"A", b"B", b"C", b"D", b"E"]), [
-            (0, 0),
-            (-6, 0),
-            (6, 0),
-            (2, 0),
-            (10, 0),
-        ]);
-        assert_eq!(p(P2_SUBREDDIT_EXAMPLE_2).gauss_this_motherfucker([b"X", b"SHOVEL"]), [(-5, -5), (5, 5)]);
-        assert_eq!(p(P2_SUBREDDIT_EXAMPLE_3).gauss_this_motherfucker([b"D"]), [(1, 1)]);
-        assert_eq!(p(P2_SUBREDDIT_EXAMPLE_4).gauss_this_motherfucker([b"NDSMC"]), [(-5, 0)]);
+        assert_eq!(
+            p(P2_SUBREDDIT_EXAMPLE_1).gauss_this_motherfucker([b"A", b"B", b"C", b"D", b"E"]),
+            [(0, 0), (-6, 0), (6, 0), (2, 0), (10, 0),]
+        );
+        assert_eq!(
+            p(P2_SUBREDDIT_EXAMPLE_2).gauss_this_motherfucker([b"X", b"SHOVEL"]),
+            [(-5, -5), (5, 5)]
+        );
+        assert_eq!(
+            p(P2_SUBREDDIT_EXAMPLE_3).gauss_this_motherfucker([b"D"]),
+            [(1, 1)]
+        );
+        assert_eq!(
+            p(P2_SUBREDDIT_EXAMPLE_4).gauss_this_motherfucker([b"NDSMC"]),
+            [(-5, 0)]
+        );
     }
 }

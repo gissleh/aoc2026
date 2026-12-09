@@ -9,13 +9,25 @@ pub fn main(r: &mut Run, input: &[u8]) {
     r.run_part(2, || lights.find_2026());
 
     r.add_info_debug("Corners", lights.corners());
-    r.add_info_debug("Width", lights.edge_from(lights.first_corner(), false).len());
-    r.add_info_debug("Height", lights.edge_from(lights.first_corner(), true).len());
-    r.add_info_debug("Points", lights.find_coordinates(&lights.edge_from(lights.first_corner(), false), [1, 2, 3, 2026]));
+    r.add_info_debug(
+        "Width",
+        lights.edge_from(lights.first_corner(), false).len(),
+    );
+    r.add_info_debug(
+        "Height",
+        lights.edge_from(lights.first_corner(), true).len(),
+    );
+    r.add_info_debug(
+        "Points",
+        lights.find_coordinates(
+            &lights.edge_from(lights.first_corner(), false),
+            [1, 2, 3, 2026],
+        ),
+    );
 }
 
 struct Lights {
-    data: Vec<ArrayVec<usize, 4>>
+    data: Vec<ArrayVec<usize, 4>>,
 }
 
 impl Lights {
@@ -34,7 +46,7 @@ impl Lights {
                 if !not_down.contains(&neighbor) {
                     up = middle;
                     middle = neighbor;
-                    break
+                    break;
                 }
             }
 
@@ -54,7 +66,7 @@ impl Lights {
     }
 
     fn find_2026(&self) -> String {
-       self.find_target(2026, PUZZLE_COORDS)
+        self.find_target(2026, PUZZLE_COORDS)
     }
 
     #[inline]
@@ -63,8 +75,7 @@ impl Lights {
         let mut coords = self.find_coordinates(&first_edge, [1, 2, 3, target]);
         let center = (first_edge.len() / 2) as i32;
 
-    'search_loop:
-        for _ in 0..4 {
+        'search_loop: for _ in 0..4 {
             let flipped_x = coords.map(|c| flip_coord_x(c, center));
             let flipped_y = coords.map(|c| flip_coord_y(c, center));
             let flipped_xy = flipped_x.map(|c| flip_coord_y(c, center));
@@ -118,7 +129,7 @@ impl Lights {
                     if !not_down.contains(&neighbor) {
                         up = middle;
                         middle = neighbor;
-                        break
+                        break;
                     }
                 }
 
@@ -159,7 +170,7 @@ impl Lights {
             }
 
             if found == 4 {
-                break
+                break;
             }
         }
 
@@ -172,7 +183,7 @@ impl Lights {
     fn first_corner(&self) -> usize {
         for i in 0..self.data.len() {
             if self.data[i].len() == 2 {
-                return i
+                return i;
             }
         }
 
@@ -246,11 +257,11 @@ impl<'i> Parsable<'i> for Lights {
             input.expect_byte(b'\n')?;
         }
 
-        Some(Self{data})
+        Some(Self { data })
     }
 }
 
-const PUZZLE_COORDS: [(i32, i32); 3] = [(47,30), (29,59), (56,35)];
+const PUZZLE_COORDS: [(i32, i32); 3] = [(47, 30), (29, 59), (56, 35)];
 
 fn lines_up(a: &[(i32, i32)], b: &[(i32, i32)]) -> bool {
     for i in 1..a.len() {
@@ -265,10 +276,7 @@ fn lines_up(a: &[(i32, i32)], b: &[(i32, i32)]) -> bool {
 
 #[inline]
 fn rotate_coord((x, y): (i32, i32), center: i32) -> (i32, i32) {
-    (
-        center + (y - center),
-        center + (-(x - center)),
-    )
+    (center + (y - center), center + (-(x - center)))
 }
 
 #[inline]
@@ -300,7 +308,7 @@ mod tests {
     use super::*;
 
     const EXAMPLE: &[u8] = b"7-8\n6-9,8\n1-4,6\n5-7,6,2\n9-2,4\n3-1\n8-3\n";
-    const TEST_COORDS: [(i32, i32); 3] = [(11,20), (10,22), (12,20)];
+    const TEST_COORDS: [(i32, i32); 3] = [(11, 20), (10, 22), (12, 20)];
 
     #[test]
     fn part_1_works_on_example() {

@@ -5,7 +5,10 @@ use std::ops::{AddAssign, Index, IndexMut, Neg};
 #[derive(Clone, Eq, PartialEq)]
 pub struct Matrix<const W: usize, T>(pub Vec<[T; W]>);
 
-impl<const W: usize, T> Default for Matrix<W, T> where T: Default + Copy {
+impl<const W: usize, T> Default for Matrix<W, T>
+where
+    T: Default + Copy,
+{
     #[inline]
     fn default() -> Self {
         Self(vec![[T::default(); W]; 0])
@@ -38,7 +41,10 @@ where
     }
 }
 
-impl<const W: usize, T> Matrix<W, T> where T: Copy {
+impl<const W: usize, T> Matrix<W, T>
+where
+    T: Copy,
+{
     #[inline]
     pub fn map<F: Fn(T) -> T2, T2>(self, f: F) -> Matrix<W, T2> {
         Matrix::<W, T2>(self.0.iter().map(|a| a.map(|v| f(v))).collect())
@@ -92,7 +98,6 @@ where
             sc += 1;
         }
     }
-
 
     pub fn add_row(&mut self, dr: usize, sr: usize, fac: T) {
         if fac != T::ZERO {
@@ -152,7 +157,10 @@ impl<const W: usize, T> IndexMut<usize> for Matrix<W, T> {
     }
 }
 
-impl<const W: usize, T> Matrix<W, T> where T: Copy + ConstZero {
+impl<const W: usize, T> Matrix<W, T>
+where
+    T: Copy + ConstZero,
+{
     #[inline]
     pub fn new() -> Self {
         Self(Vec::new())
@@ -218,11 +226,8 @@ mod tests {
 
     #[test]
     fn matrix_gaussian_elimination_wiki_example() {
-        let mut m = Matrix::<4, i32>(vec![
-            [2, 1, -1, 8],
-            [-3, -1, 2, -11],
-            [-2, 1, 2, -3],
-        ]).map(|v| v as f32);
+        let mut m = Matrix::<4, i32>(vec![[2, 1, -1, 8], [-3, -1, 2, -11], [-2, 1, 2, -3]])
+            .map(|v| v as f32);
 
         println!("input: {m:?}");
 
@@ -230,11 +235,7 @@ mod tests {
 
         assert_eq!(
             m.map(|v| v.round() as i16),
-            Matrix::<4, i16>(vec![
-                [1, 0, 0, 2],
-                [0, 1, 0, 3],
-                [0, 0, 1, -1],
-            ])
+            Matrix::<4, i16>(vec![[1, 0, 0, 2], [0, 1, 0, 3], [0, 0, 1, -1],])
         );
     }
 
