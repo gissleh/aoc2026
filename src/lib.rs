@@ -10,3 +10,4 @@ pub mod keys;
 pub mod math;
 pub mod parser;
 pub mod search;
+pub mod sets;

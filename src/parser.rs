@@ -170,6 +170,21 @@ impl<'i> Parser<'i> {
     }
 
     #[inline]
+    pub fn paragraph(&mut self) -> Option<&'i [u8]> {
+        for i in 1..self.input.len() {
+            if self.input[i] == b'\n' && self.input[i - 1] == b'\n' {
+                let res = &self.input[..i];
+                self.input = &self.input[i + 1..];
+                return Some(res);
+            }
+        }
+
+        let res = self.input;
+        self.input = &self.input[self.input.len()..];
+        Some(res)
+    }
+
+    #[inline]
     pub fn byte(&mut self) -> Option<u8> {
         match self.input.get(0) {
             Some(b) => {
