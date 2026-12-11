@@ -13,7 +13,12 @@ pub fn main(r: &mut Run, input: &[u8]) {
     r.run_part(1, || board.print_time());
     r.run_part(2, || board.collapse_groups().print_time());
 
-    //r.run_part(2, || deduced.completed().print_time());
+    r.add_info("Width", board.width);
+    r.add_info("Height", board.height);
+    r.add_info(
+        "Unsolved",
+        board.data.iter().filter(|v| v.0.count_ones() > 1).count(),
+    );
 }
 
 #[derive(Copy, Clone, Eq, PartialEq, Default)]
@@ -284,6 +289,7 @@ impl SuperTraceGrid {
         anything_changed
     }
 
+    #[inline]
     fn neighbors(
         &self,
         pos: usize,
@@ -351,13 +357,15 @@ impl<'i> Parsable<'i> for SuperTraceGrid {
 
         let mut res = Self::new(width, height);
 
-        for y in 0..height {
+        let mut i = 0;
+        for _ in 0..height {
             let line = input.line()?;
             for x in 0..line.len() {
                 if line[x] != b'.' {
-                    let i = res.pos(x, y);
                     res.data[i] = res.data[i].collapse(Trace::from(line[x]));
                 }
+
+                i += 1;
             }
         }
 
@@ -391,7 +399,7 @@ impl SuperTrace {
     const BITS: [u8; 6] = [1 << 0, 1 << 1, 1 << 2, 1 << 3, 1 << 4, 1 << 5];
 
     #[inline]
-    fn value(self) -> Trace {
+    const fn value(self) -> Trace {
         match self.0 {
             0 => Trace::OBSTRUCTION,
             1 => Trace::HORIZONTAL,
@@ -414,11 +422,13 @@ impl SuperTrace {
     }
 
     #[inline]
+    #[allow(dead_code)]
     const fn from_trace(trace: Trace) -> Self {
         Self(Self::BITS[Self::trace_index(trace)])
     }
 
     #[inline]
+    #[allow(dead_code)]
     fn from_traces(traces: &[Trace]) -> Self {
         Self(
             traces
@@ -429,18 +439,11 @@ impl SuperTrace {
     }
 
     #[inline]
-    fn collapse(self, trace: Trace) -> Self {
-        if trace == Trace::OBSTRUCTION {
+    const fn collapse(self, trace: Trace) -> Self {
+        if trace.0 == Trace::OBSTRUCTION.0 {
             Self(0)
         } else {
             let bit = Self::BITS[Self::trace_index(trace)];
-            assert_eq!(
-                self.0 & bit,
-                bit,
-                "failed assert {:06b} & {:06b}",
-                self.0,
-                bit
-            );
             Self(bit)
         }
     }
