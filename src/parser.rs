@@ -8,6 +8,11 @@ pub struct Parser<'i> {
 
 pub trait Parsable<'i>: Sized {
     fn parse(input: &mut Parser<'i>) -> Option<Self>;
+
+    #[inline]
+    fn parse_raw(data: &'i [u8]) -> Option<Self> {
+        Self::parse(&mut Parser::new(data))
+    }
 }
 
 impl<'i> Parser<'i> {
