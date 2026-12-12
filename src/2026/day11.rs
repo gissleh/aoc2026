@@ -1,12 +1,19 @@
 use common::aoc::Run;
 use common::parser::{Parsable, Parser};
+use std::fmt::{Debug, Display, Formatter};
 use std::mem;
 
 pub fn main(r: &mut Run, input: &[u8]) {
     let program: Program = r.run_parser(input).unwrap();
 
     r.run_part(1, || program.run(2026));
-    r.run_part(2, || program.run_rev(2026).len());
+    r.run_part(2, || {
+        program
+            .run_rev_ranges(2026)
+            .iter()
+            .map(|v| v.len())
+            .sum::<i64>()
+    });
 
     r.add_info("Instructions", program.instructions.len());
 }
@@ -22,15 +29,14 @@ impl Program {
     }
 
     #[inline]
-    fn run_rev(&self, initial: i64) -> Vec<Range> {
+    #[allow(dead_code)]
+    fn run_rev(&self, initial: i64) -> Vec<i64> {
         let mut current = Vec::with_capacity(self.instructions.len() * 2);
-        //let mut next = Vec::with_capacity(self.instructions.len() * 2);
+        let mut next = Vec::with_capacity(self.instructions.len() * 2);
 
-        current.push(Range(initial, initial + 1));
+        current.push(initial);
 
-        /*for instruction in self.instructions.iter().rev() {
-            println!("{:?}", current.len());
-
+        for instruction in self.instructions.iter().rev() {
             for acc in current.drain(0..) {
                 let (left, right) = instruction.run_reverse(acc);
                 if let Some(left) = left {
@@ -44,8 +50,45 @@ impl Program {
             next.sort_unstable();
             next.dedup();
 
+            #[cfg(test)]
+            println!("{:?} ({})", next, next.len());
+
             mem::swap(&mut current, &mut next);
-        }*/
+        }
+
+        current
+    }
+
+    #[inline]
+    fn run_rev_ranges(&self, res: i64) -> Vec<Range> {
+        let mut current = Vec::with_capacity(self.instructions.len() * 2);
+        let mut next = Vec::with_capacity(self.instructions.len() * 2);
+
+        current.push(Range::new(res));
+
+        for instruction in self.instructions.iter().rev() {
+            for acc in current.drain(0..) {
+                let (left, right) = instruction.run_reverse_range(acc);
+                if left != Range::NONE {
+                    next.push(left);
+                }
+                if right != Range::NONE {
+                    next.push(right);
+                }
+            }
+
+            Range::compress_vec(&mut next);
+
+            #[cfg(test)]
+            println!(
+                "{:?} ({}/{:?})",
+                next,
+                next.len(),
+                next.iter().map(|v| v.len()).sum::<i64>()
+            );
+
+            mem::swap(&mut current, &mut next);
+        }
 
         current
     }
@@ -94,6 +137,14 @@ impl Instruction {
                 (Some(value), None)
             }
         }
+    }
+
+    #[inline]
+    fn run_reverse_range(&self, range: Range) -> (Range, Range) {
+        let range_rev = self.operation.revert_range(range);
+        let (rev_passes, _) = self.condition.check_range(range_rev);
+        let (_, obv_fails) = self.condition.check_range(range);
+        (rev_passes, obv_fails)
     }
 }
 
@@ -155,21 +206,66 @@ impl Operation {
     #[inline]
     const fn revert_range(&self, Range(a, b): Range) -> Range {
         match self {
-            Self::NSubAcc(n) => Range(*n - a, *n -b),
+            Self::NSubAcc(n) => Range(*n - (b - 1), (*n - a) + 1),
             Self::AccAddN(n) => Range(a - *n, b - *n),
         }
     }
 }
 
-#[derive(Ord, PartialOrd, Eq, PartialEq, Copy, Clone, Debug)]
+enum Condition {
+    None,
+    AccGreaterThan(i64),
+    AccLessThan(i64),
+}
+
+impl Condition {
+    #[inline]
+    const fn check(&self, acc: i64) -> bool {
+        match self {
+            Self::None => true,
+            Self::AccGreaterThan(value) => acc > *value,
+            Self::AccLessThan(value) => acc < *value,
+        }
+    }
+
+    /// Check returns how much of the range passes the check
+    #[inline]
+    const fn check_range(&self, range: Range) -> (Range, Range) {
+        let (passes, fails) = match *self {
+            Self::None => (range, Range::NONE),
+            Self::AccGreaterThan(value) => {
+                if value >= range.1 - 1 {
+                    (Range::NONE, range)
+                } else if range.0 > value {
+                    (range, Range::NONE)
+                } else {
+                    (Range(value + 1, range.1), Range(range.0, value + 1))
+                }
+            }
+            Self::AccLessThan(value) => {
+                if range.1 - 1 < value {
+                    (range, Range::NONE)
+                } else if range.0 >= value {
+                    (Range::NONE, range)
+                } else {
+                    (Range(range.0, value), Range(value, range.1))
+                }
+            }
+        };
+
+        (passes, fails)
+    }
+}
+
+#[derive(Ord, PartialOrd, Eq, PartialEq, Copy, Clone)]
 struct Range(i64, i64);
 
 impl Range {
     const NONE: Self = Self(0, 0);
 
     #[inline]
-    fn contains(&self, value: i64) -> bool {
-        value >= self.0 && value < self.1
+    const fn len(&self) -> i64 {
+        self.1 - self.0
     }
 
     #[inline]
@@ -201,32 +297,24 @@ impl Range {
 
         i + 1
     }
-}
 
-enum Condition {
-    None,
-    AccGreaterThan(i64),
-    AccLessThan(i64),
-}
-
-impl Condition {
-    #[inline]
-    const fn check(&self, acc: i64) -> bool {
-        match self {
-            Self::None => true,
-            Self::AccGreaterThan(value) => acc > *value,
-            Self::AccLessThan(value) => acc < *value,
-        }
+    fn new(value: i64) -> Self {
+        Self(value, value + 1)
     }
+}
 
-    #[inline]
-    const fn check_range(&self, range: Range) -> (Range, Range) {
-        match self {
-            Self::None => (range, Range::NONE),
-            Self::AccGreaterThan(value) => if range.contains(value) {
-                (Range(value, range.1), Range(range.0, value))
-            },
-            Self::AccLessThan(value) => acc < *value,
+impl Debug for Range {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        Display::fmt(self, f)
+    }
+}
+
+impl Display for Range {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        if *self != Self::NONE {
+            write!(f, "{}-{}", self.0, self.1)
+        } else {
+            write!(f, "<none>")
         }
     }
 }
@@ -235,36 +323,97 @@ impl Condition {
 mod tests {
     use super::*;
 
-    fn i(v: &[u8]) -> Instruction {
-        Instruction::parse(&mut Parser::new(v)).unwrap()
-    }
-
     #[test]
     fn part_1_works_on_example() {
-        assert_eq!(
-            Program::parse_raw(P1_EXAMPLE).unwrap().run(2026),
-            3545,
-        )
+        assert_eq!(Program::parse_raw(P1_EXAMPLE).unwrap().run(2026), 3545,)
     }
 
     #[test]
-    fn part_2_works_on_example() {
+    fn part_2_naive_works_on_example() {
         assert_eq!(
             Program::parse_raw(P1_EXAMPLE).unwrap().run_rev(2026),
             [
-                Range(412, 413), Range(415, 417), Range(421, 425), Range(429, 431), Range(433, 434),
-                Range(438, 439), Range(441, 443), Range(447, 451), Range(455, 457), Range(459, 461),
-                Range(463, 465), Range(469, 473), Range(477, 478), Range(481, 482), Range(486, 487),
-                Range(489, 491), Range(495, 499), Range(503, 505), Range(507, 508),
+                412, 415, 416, 421, 422, 423, 424, 429, 430, 433, 438, 441, 442, 447, 448, 449,
+                450, 455, 456, 459, 460, 463, 464, 469, 470, 471, 472, 477, 478, 481, 486, 489,
+                490, 495, 496, 497, 498, 503, 504, 507,
             ],
         )
     }
 
     #[test]
+    fn part_2_with_ranges_works_on_example() {
+        assert_eq!(
+            Program::parse_raw(P1_EXAMPLE).unwrap().run_rev_ranges(2026),
+            [
+                Range(412, 413),
+                Range(415, 417),
+                Range(421, 425),
+                Range(429, 431),
+                Range(433, 434),
+                Range(438, 439),
+                Range(441, 443),
+                Range(447, 451),
+                Range(455, 457),
+                Range(459, 461),
+                Range(463, 465),
+                Range(469, 473),
+                Range(477, 479),
+                Range(481, 482),
+                Range(486, 487),
+                Range(489, 491),
+                Range(495, 499),
+                Range(503, 505),
+                Range(507, 508),
+            ],
+        )
+    }
+
+    #[test]
+    fn range_conditions_edge_cases() {
+        assert_eq!(
+            Condition::AccGreaterThan(1554).check_range(Range(1553, 1555)),
+            (Range::NONE, Range(1553, 1555))
+        );
+        assert_eq!(
+            Condition::AccGreaterThan(1554).check_range(Range(1555, 1561)),
+            (Range(1555, 1561), Range::NONE)
+        );
+        assert_eq!(
+            Condition::AccLessThan(1000).check_range(Range(1000, 1005)),
+            (Range::NONE, Range(1000, 1005))
+        );
+        assert_eq!(
+            Condition::AccLessThan(1000).check_range(Range(995, 1000)),
+            (Range(995, 1000), Range::NONE)
+        );
+        assert_eq!(
+            Condition::AccGreaterThan(1000).check_range(Range(995, 1005)),
+            (Range(1001, 1005), Range(995, 1001))
+        );
+        assert_eq!(
+            Condition::AccLessThan(1000).check_range(Range(995, 1005)),
+            (Range(995, 1000), Range(1000, 1005))
+        );
+        assert_eq!(
+            Condition::AccGreaterThan(995).check_range(Range(995, 1005)),
+            (Range(996, 1005), Range(995, 996))
+        );
+    }
+
+    #[test]
     fn ranges_merge_correctly() {
-        assert_eq!(Range(0, 16).try_merge_right(Range(16, 32)), Some(Range(0, 32)));
-        assert_eq!(Range(0, 16).try_merge_right(Range(0, 32)), Some(Range(0, 32)));
-        assert_eq!(Range(0, 32).try_merge_right(Range(29, 472)), Some(Range(0, 472)));
+        assert_eq!(
+            Range(0, 16).try_merge_right(Range(16, 32)),
+            Some(Range(0, 32))
+        );
+        assert_eq!(
+            Range(0, 16).try_merge_right(Range(0, 32)),
+            Some(Range(0, 32))
+        );
+        assert_eq!(
+            Range(0, 32).try_merge_right(Range(29, 472)),
+            Some(Range(0, 472))
+        );
         assert_eq!(Range(0, 32).try_merge_right(Range(55, 472)), None);
         assert_eq!(Range(0, 32).try_merge_right(Range(33, 64)), None);
     }
