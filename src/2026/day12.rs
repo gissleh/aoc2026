@@ -23,22 +23,23 @@ pub fn main(r: &mut Run, input: &[u8]) {
             .map(|v| v.iter().flatten().filter(|v| **v > 0).count())
             .sum::<usize>(),
     );
-    r.add_info_debug(
-        "Level 1 Paths",
-        schematic
-            .level_1_paths(&schematic.mundane_paths())
-            .iter()
-            .map(|v| v.valid_paths().count())
-            .sum::<usize>(),
-    );
-    r.add_info_debug(
-        "Level 2 Paths",
-        schematic
-            .level_n_paths(&schematic.level_1_paths(&schematic.mundane_paths()))
-            .iter()
-            .map(|v| v.valid_paths().count())
-            .sum::<usize>(),
-    );
+
+    let mut current_paths = schematic.level_1_paths(&schematic.mundane_paths());
+    for i in 1..=10 {
+        r.add_info_debug(
+            "Result",
+            (
+                i,
+                current_paths
+                    .iter()
+                    .map(|v| v.valid_paths().count())
+                    .sum::<usize>(),
+                current_paths[schematic.room_index(b'T')].shortest_left_right_crossing(),
+            ),
+        );
+
+        current_paths = schematic.level_n_paths(&current_paths);
+    }
 }
 
 struct Schematic<'i> {
@@ -66,7 +67,7 @@ impl<'i> Schematic<'i> {
         let (rw, rh) = self.room_size;
         let mut res = vec![RecursivePaths::new(rw); self.rooms.len()];
 
-        let mut search = Dijkstra::with_capacity(2048);
+        let mut search = Dijkstra::new();
         let mut seen = FxHashMap::default();
 
         for (i, room) in self.rooms.iter().enumerate() {
@@ -99,33 +100,34 @@ impl<'i> Schematic<'i> {
                                 continue;
                             }
 
-                            let costs = lower_level[room_from].costs(se, dir, dst_dir);
+                            if let Some(costs) = lower_level[room_from].costs(se, dir, dst_dir) {
+                                if exits {
+                                    let min_cost = costs.iter().filter(|c| **c > 0).min();
 
-                            if exits {
-                                let min_cost = costs.iter().filter(|c| **c > 0).min();
+                                    if let Some(min_cost) = min_cost {
+                                        let dst_edge =
+                                            if dst_dir == 1 || dst_dir == 2 { y } else { x };
 
-                                if let Some(min_cost) = min_cost {
-                                    let dst_edge = if dst_dir == 1 || dst_dir == 2 { y } else { x };
-
-                                    res[i].mark(
-                                        src_edge,
-                                        src_dir,
-                                        dst_edge,
-                                        dst_dir,
-                                        (step + *min_cost) as u64,
-                                    );
-                                }
-                            } else {
-                                let next_src_dir = opposite_dir(dst_dir);
-                                for (dst_edge, cost) in costs.iter().copied().enumerate() {
-                                    if cost == 0 {
-                                        continue;
+                                        res[i].mark(
+                                            src_edge,
+                                            src_dir,
+                                            dst_edge,
+                                            dst_dir,
+                                            (step + *min_cost) as u64,
+                                        );
                                     }
+                                } else {
+                                    let next_src_dir = opposite_dir(dst_dir);
+                                    for (dst_edge, cost) in costs.iter().copied().enumerate() {
+                                        if cost == 0 {
+                                            continue;
+                                        }
 
-                                    search.push((
-                                        (nx, ny, dst_edge as u8, next_src_dir),
-                                        step + cost,
-                                    ));
+                                        search.push((
+                                            (nx, ny, dst_edge as u8, next_src_dir),
+                                            step + cost,
+                                        ));
+                                    }
                                 }
                             }
                         }
@@ -142,8 +144,8 @@ impl<'i> Schematic<'i> {
         let (rw, rh) = self.room_size;
         let mut res = vec![RecursivePaths::new(rw); self.rooms.len()];
 
-        let mut search = Dijkstra::with_capacity(2048);
-        let mut seen = TinySeenGrid::new();
+        let mut search = Dijkstra::new();
+        let mut seen = FxHashMap::default();
 
         for (i, room) in self.rooms.iter().enumerate() {
             for (src_dir, positions) in self.edge_positions.iter().enumerate() {
@@ -156,7 +158,7 @@ impl<'i> Schematic<'i> {
                     seen.reset_space();
 
                     while let Some(((x, y, dir), step)) = search.pop() {
-                        if !seen.mark_seen((x, y)) {
+                        if !seen.mark_seen(((x, y, dir), step)) {
                             continue;
                         }
 
@@ -353,19 +355,25 @@ fn generate_edge_positions((rw, rh): (u8, u8)) -> [Vec<(u8, u8)>; 4] {
 
 #[derive(Clone, Debug)]
 struct RecursivePaths {
-    data: [Vec<[Vec<u64>; 4]>; 4],
+    data: FxHashMap<(u8, u8, u8), Vec<u64>>,
+    rw: usize,
 }
 
 impl RecursivePaths {
     #[inline]
-    fn costs(&self, src_edge: u8, src_dir: u8, dst_dir: u8) -> &[u64] {
-        &self.data[src_dir as usize][src_edge as usize][dst_dir as usize]
+    fn costs(&self, src_edge: u8, src_dir: u8, dst_dir: u8) -> Option<&[u64]> {
+        self.data
+            .get(&(src_edge, src_dir, dst_dir))
+            .map(|r| r.as_slice())
     }
 
     #[inline]
     fn mark(&mut self, src_edge: u8, src_dir: u8, dst_edge: u8, dst_dir: u8, cost: u64) {
-        let existing = &mut self.data[src_dir as usize][src_edge as usize][dst_dir as usize]
-            [dst_edge as usize];
+        let dst_edges = self
+            .data
+            .entry((src_edge, src_dir, dst_dir))
+            .or_insert(vec![0; self.rw]);
+        let existing = &mut dst_edges[dst_edge as usize];
         if *existing == 0 || *existing > cost {
             *existing = cost
         }
@@ -373,9 +381,10 @@ impl RecursivePaths {
 
     #[inline]
     fn shortest_left_right_crossing(&self) -> Option<u64> {
-        self.data[1]
+        self.data
             .iter()
-            .filter_map(|from_src_edge| from_src_edge[2].iter().filter(|v| **v > 0).min().copied())
+            .filter(|((_, src_dir, dst_dir), _)| *src_dir == 1 || *dst_dir == 1)
+            .filter_map(|(_, costs)| costs.iter().filter(|v| **v > 0).min().copied())
             .min()
             .map(|v| v - 1)
     }
@@ -383,31 +392,14 @@ impl RecursivePaths {
     fn valid_paths(&self) -> impl Iterator<Item = (u8, u8, u8, u8, u64)> {
         self.data
             .iter()
-            .enumerate()
-            .map(|(src_dir, list)| {
-                list.iter()
+            .map(|((src_edge, src_dir, dst_dir), costs)| {
+                costs
+                    .iter()
+                    .filter(|c| **c > 0)
                     .enumerate()
-                    .map(move |(src_edge, list)| {
-                        list.iter()
-                            .enumerate()
-                            .map(move |(dst_dir, list)| {
-                                list.iter()
-                                    .copied()
-                                    .enumerate()
-                                    .filter(|(_, cost)| *cost > 0)
-                                    .map(move |(dst_edge, cost)| {
-                                        (
-                                            src_dir as u8,
-                                            src_edge as u8,
-                                            dst_dir as u8,
-                                            dst_edge as u8,
-                                            cost,
-                                        )
-                                    })
-                            })
-                            .flatten()
+                    .map(move |(dst_edge, cost)| {
+                        (*src_edge, *src_dir, *dst_dir, dst_edge as u8, *cost)
                     })
-                    .flatten()
             })
             .flatten()
     }
@@ -416,17 +408,9 @@ impl RecursivePaths {
     fn new(rw: u8) -> Self {
         let rw = rw as usize;
         Self {
-            data: [
-                Self::empty_part(rw),
-                Self::empty_part(rw),
-                Self::empty_part(rw),
-                Self::empty_part(rw),
-            ],
+            data: FxHashMap::with_capacity_and_hasher(144, Default::default()),
+            rw,
         }
-    }
-
-    fn empty_part(rw: usize) -> Vec<[Vec<u64>; 4]> {
-        vec![[vec![0; rw], vec![0; rw], vec![0; rw], vec![0; rw]]; rw]
     }
 }
 
