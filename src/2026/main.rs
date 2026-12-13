@@ -9,6 +9,7 @@ pub mod day08;
 pub mod day09;
 pub mod day10;
 pub mod day11;
+pub mod day12;
 
 use chrono::Datelike;
 use common::aoc::{AOC, RunMode};
@@ -40,4 +41,5 @@ fn main() {
     aoc.run(9, day09::main);
     aoc.run(10, day10::main);
     aoc.run(11, day11::main);
+    aoc.run(12, day12::main);
 }
