@@ -1,3 +1,4 @@
+use std::mem;
 use arrayvec::ArrayVec;
 use common::aoc::Run;
 use common::parser::{Parsable, Parser};
@@ -99,79 +100,39 @@ impl Lights {
     fn find_coordinates(&self, top_edge: &[usize], points: [usize; 4]) -> [(i32, i32); 4] {
         let mut res = [(0, 0); 4];
         let mut found = 0;
-        let last_x = top_edge.len() - 2;
-
-        for i in 0..4 {
-            if points[i] == top_edge[0] {
-                res[i] = (0, 0);
+        for i in 0..points.len() {
+            if let Some(x) = top_edge.iter().position(|p| *p == points[i]) {
+                res[i] = (x as i32, 0);
                 found += 1;
             }
         }
 
-        for x in 1..top_edge.len() - 1 {
-            let mut up = usize::MAX;
-            let mut left = top_edge[x - 1];
-            let mut middle = top_edge[x];
-            let mut right = top_edge[x + 1];
+        let mut prev_prev = top_edge.to_vec();
+        let mut prev = top_edge.to_vec();
+        let mut curr = vec![0usize; top_edge.len()];
+        let last_x = top_edge.len() - 1;
+        for y in 1..top_edge.len() {
+            for x in 0..top_edge.len() {
+                let known_other_neighbors = [
+                    if x > 0 { prev[x - 1] } else { usize::MAX },
+                    if x < last_x { prev[x + 1] } else { usize::MAX },
+                    prev_prev[x],
+                ];
 
-            if x == last_x {
-                for i in 0..4 {
-                    if points[i] == right {
-                        res[i] = (x as i32 + 1, 0);
-                        found += 1;
+                let found_point = self.data[prev[x]].iter().find(|v| !known_other_neighbors.contains(*v)).unwrap();
+                curr[x] = *found_point;
+
+                if let Some(res_i) = points.iter().position(|p| *p == *found_point) {
+                    res[res_i] = (x as i32, y as i32);
+                    found += 1;
+                    if found == 4 {
+                        return res;
                     }
                 }
             }
 
-            for y in 1..top_edge.len() {
-                let not_down = [up, left, right];
-                for neighbor in self.data[middle].iter().copied() {
-                    if !not_down.contains(&neighbor) {
-                        up = middle;
-                        middle = neighbor;
-                        break;
-                    }
-                }
-
-                for neighbor in self.data[middle].iter().copied() {
-                    if neighbor == up {
-                        continue;
-                    }
-                    if self.is_connected(neighbor, left) {
-                        left = neighbor;
-                    } else if self.is_connected(neighbor, right) {
-                        right = neighbor;
-                    }
-                }
-
-                for i in 0..4 {
-                    if points[i] == middle {
-                        res[i] = (x as i32, y as i32);
-                        found += 1;
-                    }
-                }
-
-                if x == 1 {
-                    for i in 0..4 {
-                        if points[i] == left {
-                            res[i] = (0, y as i32);
-                            found += 1;
-                        }
-                    }
-                }
-                if x == last_x {
-                    for i in 0..4 {
-                        if points[i] == right {
-                            res[i] = (x as i32 + 1, y as i32);
-                            found += 1;
-                        }
-                    }
-                }
-            }
-
-            if found == 4 {
-                break;
-            }
+            mem::swap(&mut prev_prev, &mut prev);
+            mem::swap(&mut prev, &mut curr);
         }
 
         #[cfg(test)]

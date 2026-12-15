@@ -20,12 +20,13 @@ pub fn main(r: &mut Run, input: &[u8]) {
         schematic
             .mundane_paths()
             .iter()
-            .map(|v| v.iter().flatten().filter(|v| **v > 0).count())
+            .map(|v| v.valid_paths().count())
             .sum::<usize>(),
     );
 
-    let mut current_paths = schematic.level_1_paths(&schematic.mundane_paths());
+    let mut current_paths = schematic.mundane_paths();
     for i in 1..=10 {
+        current_paths = schematic.recursive_paths(&current_paths);
         r.add_info_debug(
             "Result",
             (
@@ -37,8 +38,6 @@ pub fn main(r: &mut Run, input: &[u8]) {
                 current_paths[schematic.room_index(b'T')].shortest_left_right_crossing(),
             ),
         );
-
-        current_paths = schematic.level_n_paths(&current_paths);
     }
 }
 
@@ -51,10 +50,9 @@ struct Schematic<'i> {
 
 impl<'i> Schematic<'i> {
     fn workshop_at_10(&self) -> u64 {
-        let mundane_paths = self.mundane_paths();
-        let mut current = self.level_1_paths(&mundane_paths);
-        for _ in 0..8 {
-            current = self.level_n_paths(&current);
+        let mut current = self.mundane_paths();
+        for _ in 0..9 {
+            current = self.recursive_paths(&current);
         }
 
         current[self.room_index(b'T')]
@@ -62,10 +60,10 @@ impl<'i> Schematic<'i> {
             .unwrap()
     }
 
-    fn level_n_paths(&self, lower_level: &[RecursivePaths]) -> Vec<RecursivePaths> {
+    fn recursive_paths(&self, lower_level: &[PathGraph]) -> Vec<PathGraph> {
         // steps by edge index, by src index
         let (rw, rh) = self.room_size;
-        let mut res = vec![RecursivePaths::new(); self.rooms.len()];
+        let mut res = vec![PathGraph::new(); self.rooms.len()];
 
         let mut search = Dijkstra::new();
         let mut seen = FxHashMap::default();
@@ -123,71 +121,8 @@ impl<'i> Schematic<'i> {
         res
     }
 
-    fn level_1_paths(&self, mundanes: &[[[u8; 4]; 4]]) -> Vec<RecursivePaths> {
-        // steps by edge index, by src index
-        let (rw, rh) = self.room_size;
-        let mut res = vec![RecursivePaths::new(); self.rooms.len()];
-
-        let mut search = Dijkstra::new();
-        let mut seen = FxHashMap::default();
-
-        for (i, room) in self.rooms.iter().enumerate() {
-            for (src_dir, positions) in self.edge_positions.iter().enumerate() {
-                let src_dir = src_dir as u8;
-                for (src_edge, (sx, sy)) in positions.iter().copied().enumerate() {
-                    let src_edge = src_edge as u8;
-
-                    search.reset_order();
-                    search.push(((sx, sy, src_dir), 0u32));
-                    seen.reset_space();
-
-                    while let Some(((x, y, dir), step)) = search.pop() {
-                        if !seen.mark_seen(((x, y, dir), step)) {
-                            continue;
-                        }
-
-                        let neighbor_positions = [
-                            (0u8, y == 0, (x, y.wrapping_sub(1))),
-                            (1u8, x == 0, (x.wrapping_sub(1), y)),
-                            (2u8, x == rw - 1, (x + 1, y)),
-                            (3u8, y == rh - 1, (x, y + 1)),
-                        ];
-
-                        let room_from = self.room_index(room.recursive_map[(x, y)]);
-                        for (dst_dir, exits, (nx, ny)) in neighbor_positions {
-                            if dir == dst_dir {
-                                continue;
-                            }
-
-                            let cost = mundanes[room_from][dir as usize][dst_dir as usize] as u32;
-                            if cost == 0 {
-                                continue;
-                            }
-
-                            if exits {
-                                let dst_edge = if dst_dir == 1 || dst_dir == 2 { y } else { x };
-
-                                res[i].mark(
-                                    src_edge,
-                                    src_dir,
-                                    dst_edge,
-                                    dst_dir,
-                                    (step + cost) as u64,
-                                );
-                            } else {
-                                search.push(((nx, ny, opposite_dir(dst_dir)), step + cost));
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        res
-    }
-
-    fn mundane_paths(&self) -> Vec<[[u8; 4]; 4]> {
-        let mut res = vec![[[0u8; 4]; 4]; self.rooms.len()];
+    fn mundane_paths(&self) -> Vec<PathGraph> {
+        let mut res = vec![PathGraph::new(); self.rooms.len()];
         let mut search = BFS::with_capacity(2048);
         let mut seen = TinySeenGrid::new();
         let (rw, rh) = self.room_size;
@@ -195,7 +130,8 @@ impl<'i> Schematic<'i> {
         let exits = [(rcx, 0), (0, rcy), (rw - 1, rcy), (rcx, rh - 1)];
 
         for (i, room) in self.rooms.iter().enumerate() {
-            for (j, exit) in exits.iter().enumerate() {
+            for (src_dir, exit) in exits.iter().enumerate() {
+                let src_dir = src_dir as u8;
                 seen.reset_space();
                 seen.mark_seen(*exit);
                 search.reset_order();
@@ -205,9 +141,14 @@ impl<'i> Schematic<'i> {
                     for (_, next) in Self::neighbor_positions(x, y, self.room_size) {
                         if room.mundane_map[next] == b'.' {
                             if seen.mark_seen(next) {
-                                if let Some(dst) = exits.iter().position(|p| *p == next) {
-                                    res[i][j][dst] = steps + 2;
-                                    res[i][dst][j] = steps + 2;
+                                if let Some(dst_dir) = exits.iter().position(|p| *p == next) {
+                                    res[i].mark(
+                                        rcx,
+                                        src_dir,
+                                        rcx,
+                                        dst_dir as u8,
+                                        (steps as u64) + 2,
+                                    );
                                 } else {
                                     search.push((next, steps + 1));
                                 }
@@ -338,11 +279,11 @@ fn generate_edge_positions((rw, rh): (u8, u8)) -> [Vec<(u8, u8)>; 4] {
 }
 
 #[derive(Clone, Debug)]
-struct RecursivePaths {
+struct PathGraph {
     data: FxHashMap<(u8, u8), Vec<(u8, u8, u64)>>,
 }
 
-impl RecursivePaths {
+impl PathGraph {
     #[inline]
     fn destinations(&self, src_edge: u8, src_dir: u8) -> Option<&[(u8, u8, u64)]> {
         self.data.get(&(src_edge, src_dir)).map(|r| r.as_slice())
@@ -355,16 +296,7 @@ impl RecursivePaths {
             .entry((src_edge, src_dir))
             .or_insert(Vec::with_capacity(1));
 
-        let i = dsts
-            .iter()
-            .position(|(dir, edge, _)| *dir == dst_dir && *edge == dst_edge);
-        if let Some(i) = i {
-            if dsts[i].2 > cost {
-                dsts[i].2 = cost;
-            }
-        } else {
-            dsts.push((dst_dir, dst_edge, cost));
-        }
+        dsts.push((dst_dir, dst_edge, cost));
     }
 
     #[inline]
@@ -401,24 +333,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn mundane_paths_are_appropriately_mundane() {
-        assert_eq!(
-            Schematic::parse_raw(EXAMPLE).unwrap().mundane_paths(),
-            vec![
-                [[0, 9, 5, 7], [9, 0, 7, 5], [5, 7, 0, 5], [7, 5, 5, 0]],
-                [[0, 0, 5, 0], [0, 0, 0, 5], [5, 0, 0, 0], [0, 5, 0, 0]],
-                [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],
-                [[0, 5, 0, 0], [5, 0, 0, 0], [0, 0, 0, 5], [0, 0, 5, 0]],
-            ]
-        );
-    }
-
-    #[test]
     fn level1_left_right_works_in_example() {
         // My code calculates the steps to end up past it, the final should be -1
         let s = Schematic::parse_raw(EXAMPLE).unwrap();
         assert_eq!(
-            s.level_1_paths(&s.mundane_paths())[0].shortest_left_right_crossing(),
+            s.recursive_paths(&s.mundane_paths())[0].shortest_left_right_crossing(),
             Some(40)
         );
     }
