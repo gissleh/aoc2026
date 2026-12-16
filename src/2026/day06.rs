@@ -1,7 +1,7 @@
-use std::mem;
 use arrayvec::ArrayVec;
 use common::aoc::Run;
 use common::parser::{Parsable, Parser};
+use std::mem;
 
 pub fn main(r: &mut Run, input: &[u8]) {
     let lights = r.run_parser::<Lights>(input).unwrap();
@@ -119,7 +119,10 @@ impl Lights {
                     prev_prev[x],
                 ];
 
-                let found_point = self.data[prev[x]].iter().find(|v| !known_other_neighbors.contains(*v)).unwrap();
+                let found_point = self.data[prev[x]]
+                    .iter()
+                    .find(|v| !known_other_neighbors.contains(*v))
+                    .unwrap();
                 curr[x] = *found_point;
 
                 if let Some(res_i) = points.iter().position(|p| *p == *found_point) {
